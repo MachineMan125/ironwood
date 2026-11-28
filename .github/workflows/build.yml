@@ -9,7 +9,7 @@
 #  An optional third job publishes the .deb as a GitHub Release.
 #  Each job stays within GitHub's 6-hour limit for hosted runners.
 #
-#  Each build is for one CPU target (skylake, ivybridge or westmere):
+#  Each build is for one CPU target (skylake, ivybridge, westmere, znver1):
 #  the package only runs on that CPU generation or newer. The target is
 #  part of the package version, e.g. 153.7.0~esr-12+ivybridge.
 #
@@ -35,13 +35,14 @@ on:
         default: latest-esr
         required: true
       cpu_target:
-        description: 'CPU generation to build for: skylake (i5-7300U laptop), ivybridge (HP Z220), westmere (Latitude E6410). The package will not start on an older CPU.'
+        description: 'CPU generation to build for: skylake (i5-7300U laptop), ivybridge (HP Z220), westmere (Latitude E6410), znver1 (ThinkPad E485). The package will not start on an older CPU.'
         type: choice
         default: skylake
         options:
           - skylake
           - ivybridge
           - westmere
+          - znver1
       pgo:
         description: Use profile-guided optimization (two jobs, ~2x build time)
         type: boolean
@@ -64,7 +65,7 @@ env:
   APP_NAME: ironwood
   APP_DISPLAY: Ironwood
   # CPU targets that scheduled runs build, space separated.
-  AUTO_TARGETS: skylake ivybridge westmere
+  AUTO_TARGETS: skylake ivybridge westmere znver1
   MOZCONFIG: ${{ github.workspace }}/src/mozconfig
   MOZBUILD_STATE_PATH: /home/runner/.mozbuild
   MACH_BUILD_PYTHON_NATIVE_PACKAGE_SOURCE: pip
@@ -113,7 +114,7 @@ jobs:
           [ "$PGO" = true ] || PGO=false
           [ "$PUBLISH" = true ] || PUBLISH=false
           for t in $WANTED; do
-            case "$t" in skylake|ivybridge|westmere) ;; *) echo "::error::Unknown CPU target '$t'"; exit 1 ;; esac
+            case "$t" in skylake|ivybridge|westmere|znver1) ;; *) echo "::error::Unknown CPU target '$t'"; exit 1 ;; esac
           done
 
           case "$IN" in
@@ -453,6 +454,7 @@ jobs:
               echo "- skylake: Core i5-7300U laptop (Skylake and newer)"
               echo "- ivybridge: HP Z220 (Ivy Bridge and newer)"
               echo "- westmere: Latitude E6410 (Westmere and newer)"
+              echo "- znver1: ThinkPad E485 (AMD Zen 1 / Ryzen 2000 and newer)"
               echo
               echo "Install with: sudo apt install ./ironwood_*<cpu>_amd64.deb"
             } > notes.md

@@ -11,7 +11,7 @@
 #
 # Environment:
 #   CPU_TARGET    CPU generation the browser was built for (skylake,
-#                 ivybridge or westmere; default skylake). It becomes part
+#                 ivybridge, westmere or znver1; default skylake). It becomes part
 #                 of the version and file name; prefs/device-prefs-<target>.js,
 #                 when it exists, is appended to the shared device-prefs.js.
 #   DEB_REVISION  Debian revision; defaults to <GitHub run number>+<target>,
@@ -34,7 +34,8 @@ case "${TARGET}" in
   skylake)   TARGET_DESC="Skylake-class CPUs and newer (Intel Core i5-7300U with HD Graphics 620)" ;;
   ivybridge) TARGET_DESC="Ivy Bridge-class CPUs and newer (HP Z220)" ;;
   westmere)  TARGET_DESC="Westmere-class CPUs and newer (Dell Latitude E6410)" ;;
-  *) echo "Unknown CPU_TARGET '${TARGET}' (expected skylake, ivybridge or westmere)"; exit 1 ;;
+  znver1)    TARGET_DESC="AMD Zen 1 CPUs and newer (Lenovo ThinkPad E485, Ryzen 2000U with Vega graphics)" ;;
+  *) echo "Unknown CPU_TARGET '${TARGET}' (expected skylake, ivybridge, westmere or znver1)"; exit 1 ;;
 esac
 DEBREV="${DEB_REVISION:-${GITHUB_RUN_NUMBER:-1}+${TARGET}}"
 [[ "${DEBREV}" =~ ^[0-9a-z.+~]+$ ]] || { echo "Invalid Debian revision: '${DEBREV}'"; exit 1; }
