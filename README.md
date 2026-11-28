@@ -51,6 +51,7 @@ when you run the workflow:
 | `skylake` | Core i5-7300U laptop | Skylake and newer |
 | `ivybridge` | HP Z220 | Ivy Bridge and newer |
 | `westmere` | Latitude E6410 | Westmere and newer |
+| `znver1` | ThinkPad E485 (Ryzen 2000U) | AMD Zen 1 and newer |
 
 A package does not start on a CPU older than its target (it exits with
 "Illegal instruction"). The target is part of the package version and
@@ -60,13 +61,13 @@ All targets share `prefs/device-prefs.js`. To give one machine different
 defaults (for example a different GPU), add `prefs/device-prefs-<target>.js`
 with only the prefs that differ; it is appended to the shared file for
 that target, and its lines win. `device-prefs-westmere.js` does this for
-the E6410.
+the E6410, and `device-prefs-znver1.js` for the E485.
 
 ### Automatic builds
 
 The workflow also runs by itself twice a day. Each scheduled run checks
 Mozilla's current ESR version for the CPU targets listed in `AUTO_TARGETS`
-(top of `build.yml`; `skylake ivybridge westmere`). Targets already published in the
+(top of `build.yml`; `skylake ivybridge westmere znver1`). Targets already published in the
 release `v<version>` are skipped; the others get the full PGO build and
 their `.deb` is added to that release. To be emailed when one
 appears, use **Watch → Custom → Releases** on the repository page.

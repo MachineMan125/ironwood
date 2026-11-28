@@ -6,6 +6,7 @@
 #     skylake   -> Core i5-7300U laptop (Kaby Lake = Skylake ISA) + HD 620
 #     ivybridge -> HP Z220
 #     westmere  -> Latitude E6410
+#     znver1    -> Lenovo ThinkPad E485 (Ryzen 2000U, Zen 1) + Vega graphics
 #
 #  PGO_STAGE (environment, set by the workflow):
 #     generate -> instrumented build used to collect a profile
@@ -82,14 +83,27 @@ ac_add_options --with-branding=browser/branding/${APP_NAME:-ironwood}
 # skylake:   AVX2, FMA, BMI2 (no AVX-512); will not run on CPUs older than ~2015.
 # ivybridge: AVX, F16C, RDRAND (no AVX2); will not run on CPUs older than ~2012.
 # westmere:  SSE4.2, AES, PCLMUL (no AVX); will not run on CPUs older than ~2010.
+# znver1:    AVX2, FMA, BMI2, tuned for AMD Zen 1; runs on Ryzen/EPYC and newer.
+#            SSE4a, SHA, CLZERO and MWAITX are switched off: the build runs
+#            on the GitHub runner (PGO profiling, packaging tools), which may
+#            be an Intel CPU without them. Without these four the instruction
+#            set is a subset of Skylake's, and Firefox gains nothing from them.
 # -march=<cpu> also selects -mtune=<cpu>. clang and rustc use the same names.
+IRONWOOD_CFLAGS_EXTRA=""
+IRONWOOD_RUSTFLAGS_EXTRA=""
 case "${CPU_TARGET:-skylake}" in
   skylake|ivybridge|westmere) IRONWOOD_CPU="${CPU_TARGET:-skylake}" ;;
-  *) echo "mozconfig: unknown CPU_TARGET '${CPU_TARGET}' (expected skylake, ivybridge or westmere)" >&2; exit 1 ;;
+  znver1)
+    IRONWOOD_CPU=znver1
+    IRONWOOD_CFLAGS_EXTRA=" -mno-sse4a -mno-sha -mno-clzero -mno-mwaitx"
+    # rustc only knows sse4a and sha as stable names; it never emits the other two by itself.
+    IRONWOOD_RUSTFLAGS_EXTRA=" -C target-feature=-sse4a,-sha"
+    ;;
+  *) echo "mozconfig: unknown CPU_TARGET '${CPU_TARGET}' (expected skylake, ivybridge, westmere or znver1)" >&2; exit 1 ;;
 esac
-export CFLAGS="-march=${IRONWOOD_CPU}"
-export CXXFLAGS="-march=${IRONWOOD_CPU}"
-export RUSTFLAGS="-C target-cpu=${IRONWOOD_CPU}"
+export CFLAGS="-march=${IRONWOOD_CPU}${IRONWOOD_CFLAGS_EXTRA}"
+export CXXFLAGS="-march=${IRONWOOD_CPU}${IRONWOOD_CFLAGS_EXTRA}"
+export RUSTFLAGS="-C target-cpu=${IRONWOOD_CPU}${IRONWOOD_RUSTFLAGS_EXTRA}"
 
 # ---- PGO + LTO, and what differs per stage --------------------------
 case "${PGO_STAGE:-none}" in
