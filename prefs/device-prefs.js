@@ -31,6 +31,12 @@ pref("media.av1.enabled", false);
 pref("browser.cache.memory.capacity", 1048576);   // 1 GB RAM cache (KB)
 pref("browser.sessionstore.interval", 60000);     // save session every 60s
 
+// ---- Add-ons ---------------------------------------------------------
+// Allow unsigned add-ons (e.g. the Monkey Wrench userscript manager).
+// Works because the mozconfig clears MOZ_REQUIRE_SIGNING. Applies to every
+// CPU target, since the per-target files are appended to this one.
+pref("xpinstall.signatures.required", false);
+
 // ---- Privacy ---------------------------------------------------------
 pref("datareporting.healthreport.uploadEnabled", false);
 pref("datareporting.policy.dataSubmissionEnabled", false);

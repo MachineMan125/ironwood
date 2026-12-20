@@ -20,9 +20,13 @@
 #  get the full PGO build and are added to that release. GitHub only runs
 #  schedules from the default branch, and pauses them after 60 days
 #  without commits.
+#
+#  "All targets" on a manual run does exactly what a scheduled run does.
+#  Add "Force rebuild" to rebuild every target even if the release already
+#  has it (e.g. after deleting a finished run); its old package is replaced.
 # =====================================================================
 name: Build Ironwood
-run-name: ${{ github.event_name == 'schedule' && 'Scheduled check for a new Firefox ESR' || format('Ironwood {0} / {1}{2}', inputs.firefox_version, inputs.cpu_target, inputs.pgo && ' (PGO)' || '') }}
+run-name: ${{ github.event_name == 'schedule' && 'Scheduled check for a new Firefox ESR' || inputs.all_targets && (inputs.force_rebuild && 'Manual all-targets FORCED rebuild' || 'Manual all-targets check for a new Firefox ESR') || format('Ironwood {0} / {1}{2}', inputs.firefox_version, inputs.cpu_target, inputs.pgo && ' (PGO)' || '') }}
 
 on:
   schedule:
@@ -30,6 +34,14 @@ on:
     - cron: '23 4,16 * * *'
   workflow_dispatch:
     inputs:
+      all_targets:
+        description: 'All targets: do what the scheduled run does (newest ESR, PGO, every AUTO_TARGETS CPU not yet published, then publish). Every other input below is ignored.'
+        type: boolean
+        default: false
+      force_rebuild:
+        description: 'Force rebuild (only with All targets): rebuild every CPU target even if the release already has it; its old package is replaced.'
+        type: boolean
+        default: false
       firefox_version:
         description: 'Firefox version ("latest-esr", "latest", or exact e.g. 140.5.0esr)'
         default: latest-esr
@@ -98,7 +110,10 @@ jobs:
       - id: v
         name: Resolve Firefox version and decide what to build
         env:
-          EVENT: ${{ github.event_name }}
+          # A manual run with all_targets ticked is planned exactly like a scheduled one.
+          EVENT: ${{ (github.event_name == 'schedule' || inputs.all_targets) && 'schedule' || github.event_name }}
+          # Only honoured with all_targets; a scheduled run has no inputs, so this is always false there.
+          FORCE: ${{ (inputs.all_targets && inputs.force_rebuild) && 'true' || 'false' }}
           IN_VERSION: ${{ inputs.firefox_version }}
           IN_TARGET: ${{ inputs.cpu_target }}
           IN_PGO: ${{ inputs.pgo }}
@@ -148,7 +163,9 @@ jobs:
             fi
             TODO=""
             for t in $WANTED; do
-              if printf '%s\n' "$assets" | grep -qx "SHA256SUMS-${t}.txt"; then
+              if printf '%s\n' "$assets" | grep -qx "SHA256SUMS-${t}.txt" && [ "$FORCE" = true ]; then
+                echo "$t: Firefox $VER already published, rebuilding (forced)"; TODO="$TODO $t"
+              elif printf '%s\n' "$assets" | grep -qx "SHA256SUMS-${t}.txt"; then
                 echo "$t: Firefox $VER already published"
               else
                 echo "$t: Firefox $VER to build"; TODO="$TODO $t"
@@ -445,6 +462,20 @@ jobs:
           ls -lh out
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" out/* --repo "$GITHUB_REPOSITORY" --clobber
+            # The run number is part of the package name (153.9.0~esr-67+skylake), so --clobber alone leaves a
+            # target's previous .deb beside the new one while SHA256SUMS-<target>.txt only lists the new one.
+            # Keep only the package just uploaded for each target. GitHub stores "~" in asset names as ".".
+            existing=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq '.assets[].name')
+            for t in $built; do
+              new=$(cd out && ls ${APP_NAME}_*+"${t}"_amd64.deb | tr '~' '.')
+              printf '%s\n' "$existing" | grep -qxF "$new" || { echo "::warning::Uploaded $t package not found as $new; left old packages alone"; continue; }
+              while IFS= read -r a; do
+                case "$a" in "${APP_NAME}_"*"+${t}_amd64.deb") ;; *) continue ;; esac
+                [ "$a" = "$new" ] && continue
+                echo "Removing superseded $a"
+                gh release delete-asset "$TAG" "$a" --repo "$GITHUB_REPOSITORY" --yes
+              done <<< "$existing"
+            done
           else
             {
               echo "Built from Firefox ${FFVER} source. PGO: ${PGO}."
