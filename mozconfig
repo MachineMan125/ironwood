@@ -59,6 +59,14 @@ ac_add_options --disable-updater            # apt handles updates
 # collection components themselves are still built; prefs/policies.json
 # should set DisableTelemetry and DisableFirefoxStudies as well.
 
+# ---- Unsigned add-ons --------------------------------------------------
+# Release and beta builds hard-wire add-on signing (MOZ_REQUIRE_SIGNING),
+# which makes xpinstall.signatures.required in about:config do nothing.
+# ESR already leaves it off; clearing it here keeps the pref working on
+# every channel, so unsigned add-ons such as Monkey Wrench can be installed.
+# prefs/device-prefs.js sets the pref itself to false by default.
+export MOZ_REQUIRE_SIGNING=
+
 # ---- Leaner build ---------------------------------------------------
 # Components this setup does not use.
 ac_add_options --disable-parental-controls
