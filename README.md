@@ -65,7 +65,7 @@ the E6410, and `device-prefs-znver1.js` for the E485.
 
 ### Automatic builds
 
-The workflow also runs by itself twice a day. Each scheduled run checks
+The workflow also runs by itself twice a week. Each scheduled run checks
 Mozilla's current ESR version for the CPU targets listed in `AUTO_TARGETS`
 (top of `build.yml`; `skylake ivybridge westmere znver1`). Targets already published in the
 release `v<version>` are skipped; the others get the full PGO build and
