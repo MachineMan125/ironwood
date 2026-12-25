@@ -13,7 +13,7 @@
 #  the package only runs on that CPU generation or newer. The target is
 #  part of the package version, e.g. 153.7.0~esr-12+ivybridge.
 #
-#  It also runs by itself twice a day. A scheduled run checks, for every
+#  It also runs by itself twice a week. A scheduled run checks, for every
 #  CPU target in AUTO_TARGETS, whether Mozilla's current ESR version has
 #  already been published here (release v<version> carrying
 #  SHA256SUMS-<target>.txt). Targets that have it are skipped; the others
@@ -30,8 +30,9 @@ run-name: ${{ github.event_name == 'schedule' && 'Scheduled check for a new Fire
 
 on:
   schedule:
-    # 04:23 and 16:23 UTC, every day.
-    - cron: '23 4,16 * * *'
+    # Wednesday and Saturday, 04:23 UTC (Tuesday and Friday night US Eastern).
+    # Mozilla normally ships ESR updates on Tuesdays.
+    - cron: '23 4 * * 3,6'
   workflow_dispatch:
     inputs:
       all_targets:
