@@ -65,7 +65,7 @@ on:
         type: boolean
         default: false
 
-# Read-only by default; only the release job gets write access.
+# Read-only by default; only the release and clear-empty-checks jobs get write access.
 permissions:
   contents: read
 
@@ -494,3 +494,43 @@ jobs:
               --title "Ironwood ${FFVER}" --notes-file notes.md
           fi
           echo "### Published $TAG for:$built" >> "$GITHUB_STEP_SUMMARY"
+
+  # -------------------------------------------------------------------
+  # Deletes earlier scheduled runs that found nothing to build, so they
+  # do not pile up on the Actions page. A run cannot delete itself, so the
+  # newest check stays until the next one. Kept: runs that built something,
+  # runs that failed or were cancelled, and every manual run.
+  clear-empty-checks:
+    needs: resolve
+    if: ${{ github.event_name == 'schedule' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    # A cleanup problem must not mark the check or the build as failed.
+    continue-on-error: true
+    permissions:
+      actions: write
+    steps:
+      - name: Delete earlier checks that found no update
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          api="repos/$GITHUB_REPOSITORY/actions"
+          ids=$(gh api --paginate "$api/workflows/build.yml/runs?event=schedule&status=success&per_page=100" --jq '.workflow_runs[].id')
+          n=0
+          for id in $ids; do
+            [ "$id" = "$RUN_ID" ] && continue
+            # Empty check: resolve succeeded and the build and release jobs were all skipped.
+            empty=$(gh api "$api/runs/$id/jobs?filter=all&per_page=100" --jq '
+              [.jobs[] | select(.name | test("^(pgo-profile|build|release)"))] as $work
+              | any(.jobs[]; .name == "resolve" and .conclusion == "success")
+                and ($work | length) >= 3
+                and all($work[]; .conclusion == "skipped")') || { echo "::warning::Could not read run $id; left it alone"; continue; }
+            [ "$empty" = true ] || { echo "Keeping $id (it built something)"; continue; }
+            if gh api -X DELETE "$api/runs/$id"; then
+              echo "Deleted $id"; n=$((n+1))
+            else
+              echo "::warning::Could not delete run $id"
+            fi
+          done
+          echo "Deleted $n earlier check(s) that found no update" >> "$GITHUB_STEP_SUMMARY"

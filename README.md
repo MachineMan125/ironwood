@@ -72,6 +72,10 @@ release `v<version>` are skipped; the others get the full PGO build and
 their `.deb` is added to that release. To be emailed when one
 appears, use **Watch → Custom → Releases** on the repository page.
 
+Each scheduled run also deletes earlier scheduled runs that found nothing
+to build, so only the newest one stays on the Actions page. Runs that
+built something, failed or were started by hand are kept.
+
 GitHub only runs the schedule from the default branch, and pauses it
 after 60 days without commits (re-enable it on the Actions page).
 Installing the new `.deb` is still done by hand.
